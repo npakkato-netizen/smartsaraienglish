@@ -153,6 +153,7 @@ export const PrintModal: React.FC<PrintModalProps> = ({
   const [handwritingColorMode, setHandwritingColorMode] = useState<'bw' | 'color'>('bw');
   const [handwritingFont, setHandwritingFont] = useState<HandwritingFontType>('fredoka');
   const [showStartDot, setShowStartDot] = useState<boolean>(true);
+  const [linesPerWord, setLinesPerWord] = useState<1 | 2>(1); // Default: 1 line per word to save paper!
   const [onlyCurrentWord, setOnlyCurrentWord] = useState<boolean>(!!initialWord || !!initialSecondaryWord);
   const [currentPageIndex, setCurrentPageIndex] = useState<number>(0);
   const [showSettings, setShowSettings] = useState<boolean>(false);
@@ -172,6 +173,8 @@ export const PrintModal: React.FC<PrintModalProps> = ({
         if (font === 'fredoka' || font === 'school' || font === 'nunito') setHandwritingFont(font);
         const mode = params.get('mode');
         if (mode === 'bw' || mode === 'color') setHandwritingColorMode(mode);
+        const linesParam = params.get('lines');
+        if (linesParam === '2' || linesParam === '1') setLinesPerWord(Number(linesParam) as 1 | 2);
 
         const srcParam = params.get('source') as WordSource | null;
         if (srcParam === 'secondary' || srcParam === 'phonics') {
@@ -342,17 +345,13 @@ export const PrintModal: React.FC<PrintModalProps> = ({
       paperSize === 'a5'
         ? template === 'flashcards'
           ? 4 // 2x2 on A5
-          : template === 'worksheet'
-          ? 2 // 2 handwriting exercises on A5
-          : template === 'tracing'
-          ? 2 // 2 tracing exercises on A5
+          : template === 'worksheet' || template === 'tracing'
+          ? (linesPerWord === 1 ? 4 : 2) // 4 on A5 in 1-line mode
           : 8 // 8 words on A5 wordlist
         : template === 'flashcards'
         ? 8 // 2 columns x 4 rows
-        : template === 'worksheet'
-        ? 4 // 4 exercises per A4 page (คัดลายมือ 4 คำต่อหน้า)
-        : template === 'tracing'
-        ? 4 // 4 comprehensive tracing exercises per A4 page (4 คำต่อหน้า)
+        : template === 'worksheet' || template === 'tracing'
+        ? (linesPerWord === 1 ? 7 : 4) // 7 exercises per A4 page in 1-line mode (ประหยัดกระดาษพิมพ์)
         : 15; // 15 words per page
 
     const chunks: PrintableWord[][] = [];
@@ -360,7 +359,7 @@ export const PrintModal: React.FC<PrintModalProps> = ({
       chunks.push(printWords.slice(i, i + pageSize));
     }
     return chunks.length > 0 ? chunks : [[]];
-  }, [printWords, template, paperSize]);
+  }, [printWords, template, paperSize, linesPerWord]);
 
   // Keep page index within bounds
   useEffect(() => {
@@ -396,6 +395,7 @@ export const PrintModal: React.FC<PrintModalProps> = ({
       url.searchParams.set('paper', paperSize);
       url.searchParams.set('font', handwritingFont);
       url.searchParams.set('mode', handwritingColorMode);
+      url.searchParams.set('lines', String(linesPerWord));
       url.searchParams.set('source', wordSource);
 
       if (wordSource === 'secondary') {
@@ -430,6 +430,7 @@ export const PrintModal: React.FC<PrintModalProps> = ({
     paperSize,
     handwritingFont,
     handwritingColorMode,
+    linesPerWord,
     onlyCurrentWord,
     initialWord,
   ]);
@@ -966,7 +967,17 @@ export const PrintModal: React.FC<PrintModalProps> = ({
               ) : (
                 <>
                   <FileDown className="w-4 h-4" />
-                  <span>📥 ดาวน์โหลด .pdf (4 คำต่อหน้า)</span>
+                  <span>
+                    📥 ดาวน์โหลด .pdf (
+                    {template === 'worksheet' || template === 'tracing'
+                      ? linesPerWord === 1
+                        ? '7 คำ/หน้า • ประหยัดกระดาษ'
+                        : '4 คำต่อหน้า'
+                      : template === 'flashcards'
+                      ? '8 การ์ด/หน้า'
+                      : 'ตารางคำศัพท์'}
+                    )
+                  </span>
                 </>
               )}
             </button>
@@ -1018,7 +1029,7 @@ export const PrintModal: React.FC<PrintModalProps> = ({
           </div>
         )}
 
-          <div className="flex items-center gap-3 text-xs text-slate-600 font-medium">
+          <div className="flex items-center gap-3 text-xs text-slate-600 font-medium flex-wrap">
             {/* สลับมุมมองทุกหน้า / ทีละหน้า */}
             <div className="flex items-center gap-1.5">
               <span>โหมดมุมมอง:</span>
@@ -1047,6 +1058,39 @@ export const PrintModal: React.FC<PrintModalProps> = ({
                 </button>
               </div>
             </div>
+
+            {/* สลับ 1 บรรทัด (ประหยัดกระดาษ) / 2 บรรทัด */}
+            {(template === 'worksheet' || template === 'tracing') && (
+              <div className="flex items-center gap-1.5 border-l border-slate-300 pl-2.5">
+                <span className="font-bold text-emerald-800">บรรทัดคัด:</span>
+                <div className="inline-flex p-0.5 rounded-lg bg-emerald-50 border border-emerald-300">
+                  <button
+                    type="button"
+                    onClick={() => setLinesPerWord(1)}
+                    className={`px-2 py-0.5 rounded text-[11px] font-bold transition cursor-pointer ${
+                      linesPerWord === 1
+                        ? 'bg-emerald-700 text-white shadow-xs'
+                        : 'text-emerald-900 hover:text-black'
+                    }`}
+                    title="คัด 1 บรรทัดต่อคำ ประหยัดกระดาษพิมพ์ (7 คำ/หน้า A4)"
+                  >
+                    🌱 1 บรรทัด (7 คำ/หน้า)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLinesPerWord(2)}
+                    className={`px-2 py-0.5 rounded text-[11px] font-bold transition cursor-pointer ${
+                      linesPerWord === 2
+                        ? 'bg-slate-700 text-white shadow-xs'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                    title="คัด 2 บรรทัดต่อคำ (4 คำ/หน้า A4)"
+                  >
+                    2 บรรทัด (4 คำ)
+                  </button>
+                </div>
+              </div>
+            )}
 
             {/* ปุ่มเปลี่ยนหน้ากรณีดูทีละหน้า */}
             {viewMode === 'single' && pages.length > 1 && (
@@ -1108,7 +1152,9 @@ export const PrintModal: React.FC<PrintModalProps> = ({
                 <span className="text-base shrink-0">📝</span>
                 <div>
                   <div className="font-bold">2. ใบงานคัดลายมือ</div>
-                  <div className="text-[10px] text-slate-500">4 คำ/หน้า คัดคำศัพท์</div>
+                  <div className="text-[10px] text-slate-500">
+                    {linesPerWord === 1 ? '7 คำ/หน้า (1 บรรทัด ประหยัดกระดาษ)' : '4 คำ/หน้า คัดคำศัพท์'}
+                  </div>
                 </div>
               </button>
 
@@ -1124,7 +1170,9 @@ export const PrintModal: React.FC<PrintModalProps> = ({
                 <PenTool className="w-4 h-4 text-amber-600 shrink-0" />
                 <div>
                   <div className="font-bold">3. เขียนตามรอยประ</div>
-                  <div className="text-[10px] text-slate-500">4 คำ/หน้า เส้นประมาตรฐาน ✏️</div>
+                  <div className="text-[10px] text-slate-500">
+                    {linesPerWord === 1 ? '7 คำ/หน้า (1 บรรทัด ประหยัดกระดาษ)' : '4 คำ/หน้า เส้นประมาตรฐาน ✏️'}
+                  </div>
                 </div>
               </button>
 
@@ -1325,6 +1373,18 @@ export const PrintModal: React.FC<PrintModalProps> = ({
                 </label>
                 {(template === 'tracing' || template === 'worksheet') && (
                   <div className="flex flex-wrap items-center gap-2.5 pt-1 sm:pt-0">
+                    <div className="flex items-center gap-1 bg-emerald-50 border border-emerald-300 rounded px-2 py-0.5">
+                      <span className="font-bold text-emerald-800">🌱 บรรทัดคัด:</span>
+                      <select
+                        value={linesPerWord}
+                        onChange={(e) => setLinesPerWord(Number(e.target.value) as 1 | 2)}
+                        className="bg-white border border-emerald-300 rounded px-2 py-0.5 text-xs text-emerald-900 font-bold cursor-pointer"
+                      >
+                        <option value={1}>🌱 1 บรรทัด (ประหยัดกระดาษ 7 คำ/หน้า A4)</option>
+                        <option value={2}>2 บรรทัด (แบบเดิม 4 คำ/หน้า)</option>
+                      </select>
+                    </div>
+
                     <label className="inline-flex items-center gap-1.5 cursor-pointer">
                       <input
                         type="checkbox"
@@ -1555,31 +1615,31 @@ export const PrintModal: React.FC<PrintModalProps> = ({
                       style={{ boxSizing: 'border-box' }}
                     >
                       <div>
-                        <div className="border-b-2 border-slate-800 pb-3 mb-3.5">
-                          <div className="flex items-center justify-between mb-2">
+                        <div className={`border-b-2 border-slate-800 ${linesPerWord === 1 ? 'pb-1.5 mb-2' : 'pb-3 mb-3.5'}`}>
+                          <div className={`flex items-center justify-between ${linesPerWord === 1 ? 'mb-1' : 'mb-2'}`}>
                             <div className="flex items-center gap-2">
-                              <span className="text-2xl">{wordSource === 'secondary' ? '📝' : '📝'}</span>
+                              <span className={`${linesPerWord === 1 ? 'text-xl' : 'text-2xl'}`}>{wordSource === 'secondary' ? '📝' : '📝'}</span>
                               <div>
-                                <h1 className="font-bubble text-xl sm:text-2xl font-black text-slate-900">
+                                <h1 className={`font-bubble ${linesPerWord === 1 ? 'text-lg sm:text-xl' : 'text-xl sm:text-2xl'} font-black text-slate-900`}>
                                   {wordSource === 'secondary'
                                     ? 'ใบงานฝึกคัดลายมือคำศัพท์ภาษาอังกฤษ ม.1 - ม.6'
                                     : 'ใบงานฝึกคัดลายมือและสะกดคำโฟนิกส์'}
                                 </h1>
-                                <p className="text-xs text-slate-500 font-thai">
+                                <p className="text-[10px] sm:text-xs text-slate-500 font-thai">
                                   {wordSource === 'secondary'
-                                    ? `ฝึกเขียนตามรอยประ คัดลายมือ และสะกดคำ ระดับ ${selectedSecondaryGrade === 'all' ? 'ม.1 - ม.6' : selectedSecondaryGrade} (4 คำต่อหน้า A4)`
-                                    : 'ฝึกเขียนตามรอยประ สะกดคำ และคัดลายมือภาษาอังกฤษ (4 คำต่อหน้า A4)'}
+                                    ? `ฝึกเขียนตามรอยประ คัดลายมือ และสะกดคำ ระดับ ${selectedSecondaryGrade === 'all' ? 'ม.1 - ม.6' : selectedSecondaryGrade} (${linesPerWord === 1 ? 'แบบ 1 บรรทัด • ประหยัดกระดาษ 7 คำ/หน้า A4' : '4 คำต่อหน้า A4'})`
+                                    : `ฝึกเขียนตามรอยประ สะกดคำ และคัดลายมือภาษาอังกฤษ (${linesPerWord === 1 ? 'แบบ 1 บรรทัด • ประหยัดกระดาษ 7 คำ/หน้า A4' : '4 คำต่อหน้า A4'})`}
                                 </p>
                               </div>
                             </div>
-                            <div className="w-14 h-14 border-2 border-slate-300 rounded-xl flex flex-col items-center justify-center text-xs font-bold text-slate-400">
+                            <div className={`${linesPerWord === 1 ? 'w-12 h-12' : 'w-14 h-14'} border-2 border-slate-300 rounded-xl flex flex-col items-center justify-center text-[9px] font-bold text-slate-400`}>
                               <span>คะแนน</span>
-                              <span className="text-base text-slate-700">/ 10</span>
+                              <span className={`${linesPerWord === 1 ? 'text-sm' : 'text-base'} text-slate-700`}>/ 10</span>
                             </div>
                           </div>
 
                           {showStudentHeader && (
-                            <div className="grid grid-cols-3 gap-3 pt-2 text-xs font-thai border-t border-slate-200">
+                            <div className={`grid grid-cols-3 gap-2 ${linesPerWord === 1 ? 'pt-1 text-[11px]' : 'pt-2 text-xs'} font-thai border-t border-slate-200`}>
                               <div>ชื่อ-นามสกุล: ___________________________</div>
                               <div>ชั้น: _______ เลขที่: _____</div>
                               <div>วันที่: ___________________</div>
@@ -1587,7 +1647,7 @@ export const PrintModal: React.FC<PrintModalProps> = ({
                           )}
                         </div>
 
-                        <div className="space-y-2 sm:space-y-2.5">
+                        <div className={`${linesPerWord === 1 ? 'space-y-1 sm:space-y-1.5' : 'space-y-1.5 sm:space-y-2'}`}>
                           {pageWords.map((w, idx) => (
                             <TracingExerciseCard
                               key={w.id || idx}
@@ -1598,6 +1658,7 @@ export const PrintModal: React.FC<PrintModalProps> = ({
                               fontType={handwritingFont}
                               showStartDot={showStartDot}
                               paperSize={paperSize}
+                              linesPerWord={linesPerWord}
                             />
                           ))}
                         </div>
@@ -1630,6 +1691,7 @@ export const PrintModal: React.FC<PrintModalProps> = ({
                   colorMode={handwritingColorMode}
                   fontType={handwritingFont}
                   showStartDot={showStartDot}
+                  linesPerWord={linesPerWord}
                 />
               )}
 

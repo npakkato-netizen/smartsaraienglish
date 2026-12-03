@@ -85,14 +85,19 @@ export const ListeningQuizGame: React.FC<ListeningQuizGameProps> = ({
 
   const submitScoreToGas = async (stu: StudentProfile, finalScore: number) => {
     setSyncStatus('saving');
+    const vowelLabel = selectedVowel === 'all' ? 'รวมทุกสระ' : `สระ ${selectedVowel.toUpperCase()}`;
+    const testTitle = `แบบทดสอบฟังเสียงโฟนิกส์ (${vowelLabel})`;
+
     try {
       const res = await recordScore(stu, {
         gameId: 'quiz',
-        gameName: 'แบบทดสอบฟังเสียงโฟนิกส์ (Listening Quiz)',
+        gameName: testTitle,
+        testName: testTitle,
+        quizName: testTitle,
         score: finalScore,
         totalScore: TOTAL_ROUNDS,
         starsEarned: 5,
-        details: `${finalScore}/${TOTAL_ROUNDS} ข้อ (${selectedVowel === 'all' ? 'รวมทุกสระ' : selectedVowel})`,
+        details: `${finalScore}/${TOTAL_ROUNDS} ข้อ (${vowelLabel})`,
       });
 
       if (res.synced) {

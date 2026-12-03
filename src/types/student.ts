@@ -11,7 +11,7 @@ export interface StudentProfile {
   lastActive: string;
 }
 
-export type GameType = 'quiz' | 'spell-game' | 'missing-vowel' | 'voice-lab' | 'blender';
+export type GameType = 'quiz' | 'meaning-quiz' | 'spell-game' | 'missing-vowel' | 'voice-lab' | 'blender';
 
 export interface ScoreRecord {
   id: string;
@@ -25,6 +25,8 @@ export interface ScoreRecord {
   school?: string;
   gameId: GameType;
   gameName: string;       // เช่น "แบบทดสอบฟังเสียงโฟนิกส์ (Listening Quiz)"
+  testName?: string;      // ชื่อแบบทดสอบที่ส่งขึ้นระบบ เช่น "แบบทดสอบความหมายคำศัพท์"
+  quizName?: string;      // ชื่อควิซสำหรับระบบรายงานผล
   score: number;          // คะแนนที่ได้
   totalScore: number;     // คะแนนเต็ม
   percentage: number;     // ร้อยละ

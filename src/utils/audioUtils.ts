@@ -8,47 +8,158 @@ import { LETTER_PHONICS_MAP } from '../data/phonicsData';
 import { PhonicsWord } from '../types/phonics';
 import { AUTHENTIC_PHONICS_AUDIO } from '../data/authenticPhonicsAudio';
 
-// Shared Web Audio Context with auto-resume
+// Shared Web Audio Context with standardized 44100Hz sample rate & auto-resume
 let audioCtx: AudioContext | null = null;
+let isAudioContextUnlocked = false;
 
+/**
+ * Returns the singleton AudioContext configured to 44100Hz standard sample rate.
+ * Prevents pitch distortion, stretching, or mismatch between desktop and mobile devices (iOS/Android).
+ */
 export function getAudioContext(): AudioContext {
+  if (typeof window === 'undefined') {
+    throw new Error('Web Audio is only available in browser environments');
+  }
+
   if (!audioCtx) {
     const AudioContextClass =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    audioCtx = new AudioContextClass();
+
+    if (!AudioContextClass) {
+      throw new Error('Web Audio API is not supported in this browser');
+    }
+
+    try {
+      // 1. Explicitly request standard 44100Hz sample rate to prevent pitch warping,
+      // sluggish playback, or sample rate mismatch distortion on iOS / Android hardware
+      audioCtx = new AudioContextClass({ sampleRate: 44100 });
+    } catch {
+      // 2. Graceful fallback for devices or browser engines that restrict custom sample rates
+      audioCtx = new AudioContextClass();
+    }
+
+    // Monitor state changes (e.g. mobile lock screen, tab switch, incoming call)
+    audioCtx.addEventListener?.('statechange', () => {
+      if (
+        audioCtx &&
+        (audioCtx.state === 'suspended' || (audioCtx.state as string) === 'interrupted')
+      ) {
+        if (isAudioContextUnlocked) {
+          audioCtx.resume().catch(() => {});
+        }
+      }
+    });
   }
-  if (audioCtx.state === 'suspended') {
+
+  // Auto-resume if suspended or interrupted (critical for mobile Safari/WebKit)
+  if (audioCtx.state === 'suspended' || (audioCtx.state as string) === 'interrupted') {
     audioCtx.resume().catch(() => {});
   }
+
   return audioCtx;
 }
 
-// Unlocks audio context on user interaction (critical for mobile browsers)
-export function unlockAudio() {
+/**
+ * Unlocks AudioContext and SpeechSynthesis on first user interaction.
+ * Crucial for mobile Safari (iOS) and Chrome/WebViews (Android):
+ * 1. Plays a 1-sample silent Web Audio buffer to kickstart audio hardware output
+ * 2. Unpauses and primes SpeechSynthesis with a micro-utterance so async voice calls work reliably
+ * 3. Restores suspended / interrupted AudioContext
+ */
+export function unlockAudio(): boolean {
+  if (typeof window === 'undefined') return false;
+
   try {
     const ctx = getAudioContext();
-    if (ctx.state === 'suspended') {
+
+    if (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted') {
       ctx.resume().catch(() => {});
     }
-    // Also unlock SpeechSynthesis on iOS/Safari
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      if (window.speechSynthesis.paused) {
-        window.speechSynthesis.resume();
+
+    // Mobile Web Audio hardware unlock: play a 1-sample silent buffer synchronously
+    try {
+      const buffer = ctx.createBuffer(1, 1, ctx.sampleRate || 44100);
+      const source = ctx.createBufferSource();
+      source.buffer = buffer;
+      source.connect(ctx.destination);
+      source.start(0);
+      setTimeout(() => {
+        try {
+          source.disconnect();
+        } catch {}
+      }, 50);
+    } catch {
+      // Audio buffer creation fallback
+    }
+
+    // Unlock & Prime SpeechSynthesis for iOS/Safari
+    if ('speechSynthesis' in window) {
+      try {
+        if (window.speechSynthesis.paused) {
+          window.speechSynthesis.resume();
+        }
+        // Speak a silent micro-utterance to prime iOS queue during the initial user gesture
+        if (!isAudioContextUnlocked) {
+          const silentUtterance = new SpeechSynthesisUtterance(' ');
+          silentUtterance.volume = 0.01;
+          silentUtterance.rate = 10;
+          window.speechSynthesis.speak(silentUtterance);
+        }
+      } catch {
+        // SpeechSynthesis unlock fallback
       }
     }
+
+    isAudioContextUnlocked = true;
+
+    // Trigger background pre-decoding of phonics audio buffers for instant zero-latency playback
+    preloadCommonPhonicsAudio();
+
+    return true;
   } catch {
-    //
+    return false;
   }
 }
 
 if (typeof window !== 'undefined') {
-  const unlockEvents = ['touchstart', 'touchend', 'mousedown', 'keydown'];
+  // Broad spectrum of mobile touch & desktop interaction events
+  const unlockEvents: (keyof WindowEventMap)[] = [
+    'touchstart',
+    'touchend',
+    'pointerdown',
+    'pointerup',
+    'mousedown',
+    'click',
+    'keydown',
+  ];
+
   const onUserInteraction = () => {
     unlockAudio();
-    unlockEvents.forEach((evt) => window.removeEventListener(evt, onUserInteraction));
+    if (isAudioContextUnlocked) {
+      unlockEvents.forEach((evt) => {
+        window.removeEventListener(evt, onUserInteraction, true);
+        document.removeEventListener(evt, onUserInteraction, true);
+      });
+    }
   };
-  unlockEvents.forEach((evt) => window.addEventListener(evt, onUserInteraction, { once: true }));
+
+  unlockEvents.forEach((evt) => {
+    window.addEventListener(evt, onUserInteraction, { capture: true, passive: true });
+    document.addEventListener(evt, onUserInteraction, { capture: true, passive: true });
+  });
+
+  // Re-check and resume audio context when user returns to app tab on mobile
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && audioCtx) {
+      if (audioCtx.state === 'suspended' || (audioCtx.state as string) === 'interrupted') {
+        audioCtx.resume().catch(() => {});
+      }
+      if ('speechSynthesis' in window && window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+      }
+    }
+  });
 }
 
 // ==========================================
@@ -692,9 +803,31 @@ export async function getDecodedPhonicsBuffer(key: string): Promise<AudioBuffer 
 
   try {
     const ctx = getAudioContext();
+    if (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted') {
+      await ctx.resume().catch(() => {});
+    }
+
     const base64Data = dataUri.split(',')[1];
     const arrayBuffer = base64ToArrayBuffer(base64Data);
-    const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
+
+    // Support both modern Promise-based decodeAudioData and legacy iOS Safari/Android WebKit callback
+    // Use .slice(0) to prevent ArrayBuffer detachment in WebKit
+    const audioBuffer = await new Promise<AudioBuffer>((resolve, reject) => {
+      try {
+        const copyBuffer = arrayBuffer.slice(0);
+        const promiseOrUndefined = ctx.decodeAudioData(
+          copyBuffer,
+          (decoded) => resolve(decoded),
+          (err) => reject(err)
+        );
+        if (promiseOrUndefined && typeof (promiseOrUndefined as Promise<AudioBuffer>).then === 'function') {
+          (promiseOrUndefined as Promise<AudioBuffer>).then(resolve).catch(reject);
+        }
+      } catch (e) {
+        reject(e);
+      }
+    });
+
     decodedAudioBufferCache.set(cleanKey, audioBuffer);
     return audioBuffer;
   } catch (err) {
@@ -704,8 +837,25 @@ export async function getDecodedPhonicsBuffer(key: string): Promise<AudioBuffer 
 }
 
 /**
+ * Pre-decodes authentic phonics audio buffers in the background.
+ * Eliminates latency and prevents audio stutters when students tap cards on mobile devices.
+ */
+export function preloadCommonPhonicsAudio() {
+  if (typeof window === 'undefined') return;
+  try {
+    const keys = Object.keys(AUTHENTIC_PHONICS_AUDIO);
+    keys.forEach((key) => {
+      // Decode asynchronously in background
+      getDecodedPhonicsBuffer(key).catch(() => {});
+    });
+  } catch {
+    //
+  }
+}
+
+/**
  * Plays an authentic, isolated native human phonics phoneme with crystalline clarity.
- * Used for /æ/ (Short A), /b/ (B), /ɡ/ (G), /h/ (H), /ɪ/ (Short I), /l/ (L), /ks/ (X), and /z/ (Z).
+ * Used for /æ/ (Short A), /b/ (B), /ɡ/ (G), /h/ (H), /ɪ/ (Short I), /l/ (L), /kw/ (Q), /ks/ (X), and /z/ (Z).
  */
 export function playAuthenticPhonicsAudio(key: string, rate: number = 1.0): boolean {
   const cleanKey = key.toLowerCase().trim();
@@ -713,8 +863,9 @@ export function playAuthenticPhonicsAudio(key: string, rate: number = 1.0): bool
   if (!dataUri) return false;
 
   try {
+    unlockAudio();
     const ctx = getAudioContext();
-    if (ctx.state === 'suspended') {
+    if (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted') {
       ctx.resume().catch(() => {});
     }
 
@@ -724,7 +875,7 @@ export function playAuthenticPhonicsAudio(key: string, rate: number = 1.0): bool
       source.buffer = buffer;
       source.playbackRate.value = rate;
       source.connect(ctx.destination);
-      source.start();
+      source.start(0);
       return true;
     }
 
@@ -734,7 +885,7 @@ export function playAuthenticPhonicsAudio(key: string, rate: number = 1.0): bool
         source.buffer = buffer;
         source.playbackRate.value = rate;
         source.connect(ctx.destination);
-        source.start();
+        source.start(0);
       } else {
         const audio = new Audio(dataUri);
         audio.playbackRate = rate;
@@ -767,8 +918,9 @@ export function playAuthenticPhonicsAudioAsync(key: string, rate: number = 1.0):
     }
 
     try {
+      unlockAudio();
       const ctx = getAudioContext();
-      if (ctx.state === 'suspended') {
+      if (ctx.state === 'suspended' || (ctx.state as string) === 'interrupted') {
         ctx.resume().catch(() => {});
       }
 
@@ -779,7 +931,7 @@ export function playAuthenticPhonicsAudioAsync(key: string, rate: number = 1.0):
           source.playbackRate.value = rate;
           source.connect(ctx.destination);
           source.onended = () => resolve(true);
-          source.start();
+          source.start(0);
           setTimeout(() => resolve(true), Math.max(250, (buffer.duration / rate) * 1000 + 80));
         } else {
           const audio = new Audio(dataUri);
@@ -796,6 +948,7 @@ export function playAuthenticPhonicsAudioAsync(key: string, rate: number = 1.0):
   });
 }
 
+
 export const NATIVE_ENGLISH_PHONICS_TABLE: Record<string, string> = {
   // Consonants (Pure English onset/coda phonemes pronounced by American female teacher)
   b: 'buh', // [bʌ] - บึ/เบอะ
@@ -810,7 +963,7 @@ export const NATIVE_ENGLISH_PHONICS_TABLE: Record<string, string> = {
   m: 'muh', // [mʌ] - มึ
   n: 'nuh', // [nʌ] - นึ
   p: 'puh', // [pʌ] - พึ
-  q: 'kwuh', // [kwʌ] - ควึ/เควอะ
+  q: 'qua', // Handled primarily via AUTHENTIC_PHONICS_AUDIO (/kw/ - ควึ/เควอะ)
   r: 'ruh', // [ɹʌ] - รึ
   s: 'suh', // [sʌ] - ซึ
   t: 'tuh', // [tʌ] - ทึ
@@ -833,7 +986,7 @@ export const NATIVE_ENGLISH_PHONICS_TABLE: Record<string, string> = {
   wh: 'wuh',
   ph: 'fuh',
   ck: 'kuh',
-  qu: 'kwuh',
+  qu: 'qua',
   cl: 'cluh',
   cr: 'cruh',
   br: 'bruh',
@@ -1096,6 +1249,7 @@ export const playPhonicsSound = (
   preferredVoiceURI?: string,
   mode?: PhonicsVoiceMode
 ) => {
+  unlockAudio();
   const activeMode = mode || currentVoiceMode || 'sound';
   const voiceURI = preferredVoiceURI || currentPreferredVoiceURI;
   const rawKey = letter.toLowerCase().trim();
@@ -1168,7 +1322,7 @@ export const playPhonicsSound = (
   }
 
   // Mode 4: Pure Native English Phonics Sound (โหมดเสียงโฟนิกส์สากลมาตรฐาน)
-  // For 'a' (/æ/), 'i' (/ɪ/), and 'x' (/ks/): play pure authentic phoneme audio without consonant tails or distortions!
+  // For 'a' (/æ/), 'b', 'g', 'h', 'i', 'l', 'q' (/kw/), 'x', 'z': play pure authentic phoneme audio without consonant tails or distortions!
   if (cleanKeyInAudio(englishKey) || cleanKeyInAudio(rawKey)) {
     const targetKey = cleanKeyInAudio(englishKey) ? englishKey : rawKey;
     playAuthenticPhonicsAudio(targetKey);
@@ -1222,6 +1376,7 @@ export function playPhonicsSoundAsync(
   mode?: PhonicsVoiceMode
 ): Promise<void> {
   return new Promise((resolve) => {
+    unlockAudio();
     const rawKey = letter.toLowerCase().trim();
     const activeMode = mode || currentVoiceMode || 'sound';
     const englishKey = THAI_TO_PHONEME_MAP[rawKey] || rawKey;

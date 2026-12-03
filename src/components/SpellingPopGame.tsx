@@ -176,13 +176,18 @@ export const SpellingPopGame: React.FC<SpellingPopGameProps> = ({
     setIsSavingScore(true);
     setSaveMessage(null);
 
+    const vowelLabel = selectedVowel === 'all' ? 'รวมทุกสระ' : `สระ ${selectedVowel.toUpperCase()}`;
+    const testTitle = `แบบทดสอบสะกดคำโฟนิกส์ (${vowelLabel}${challengeMode ? ' • โหมดท้าทาย' : ''})`;
+
     const res = await recordScore(student, {
       gameId: 'spell-game',
-      gameName: 'เกมสะกดคำฟองสบู่ (Spelling Bubble Pop)',
+      gameName: testTitle,
+      testName: testTitle,
+      quizName: testTitle,
       score: gameScore,
       totalScore: Math.max(gameScore, currentIndex + 1),
       starsEarned: gameScore * 2,
-      details: `สะกดคำถูกต้อง ${gameScore} คำ (โหมด: ${challengeMode ? 'ท้าทาย' : 'ปกติ'})`,
+      details: `สะกดคำถูกต้อง ${gameScore} คำ (โหมด: ${challengeMode ? 'ท้าทาย' : 'ปกติ'}, หมวด: ${vowelLabel})`,
     });
 
     setIsSavingScore(false);

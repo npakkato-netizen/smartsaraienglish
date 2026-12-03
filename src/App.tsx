@@ -13,6 +13,7 @@ import { SpellingPopGame } from './components/SpellingPopGame';
 import { MissingVowelGame } from './components/MissingVowelGame';
 import { WordBlendingMachine } from './components/WordBlendingMachine';
 import { ListeningQuizGame } from './components/ListeningQuizGame';
+import { MeaningQuizGame } from './components/MeaningQuizGame';
 import { VoicePracticeLab } from './components/VoicePracticeLab';
 import { WordLibrary } from './components/WordLibrary';
 import { BadgesModal, BADGE_LIST } from './components/BadgesModal';
@@ -513,6 +514,19 @@ export default function App() {
             student={student}
             onRequireLogin={() => {
               setLoginTitlePrompt('ลงชื่อเข้าเรียนเพื่อบันทึกผลการทดสอบฟังเสียงส่งคุณครู');
+              setIsStudentLoginOpen(true);
+            }}
+          />
+        )}
+
+        {/* MEANING QUIZ VIEW */}
+        {activeTab === 'meaning-quiz' && (
+          <MeaningQuizGame
+            onAddStars={handleAddStars}
+            speedRate={stats.speedRate}
+            student={student}
+            onRequireLogin={() => {
+              setLoginTitlePrompt('ลงชื่อเข้าเรียนเพื่อบันทึกผลการทดสอบความหมายคำศัพท์ส่งคุณครู');
               setIsStudentLoginOpen(true);
             }}
           />

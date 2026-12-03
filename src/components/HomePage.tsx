@@ -22,7 +22,8 @@ import {
   ArrowRight,
   GraduationCap,
   Mic,
-  Grid
+  Grid,
+  Brain,
 } from 'lucide-react';
 
 interface HomePageProps {
@@ -155,6 +156,14 @@ export const HomePage: React.FC<HomePageProps> = ({
             >
               <Volume2 className="w-4 h-4 text-emerald-200" />
               <span>ทดสอบฟังเสียง 🎯</span>
+            </button>
+
+            <button
+              onClick={() => onNavigateTab('meaning-quiz')}
+              className="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs sm:text-sm shadow-md transition active:scale-95 cursor-pointer"
+            >
+              <Brain className="w-4 h-4 text-blue-200" />
+              <span>ทดสอบความหมายศัพท์ 🧠</span>
             </button>
 
             <button
@@ -313,7 +322,7 @@ export const HomePage: React.FC<HomePageProps> = ({
           <span>🚀 กิจกรรมฝึกทักษะโฟนิกส์และระบบห้องเรียน</span>
         </h4>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
           <div
             onClick={() => onNavigateTab('login')}
             className="p-4 rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-md hover:shadow-lg transition cursor-pointer hover:scale-[1.02] flex items-center justify-between"
@@ -329,6 +338,21 @@ export const HomePage: React.FC<HomePageProps> = ({
               </p>
             </div>
             <ArrowRight className="w-5 h-5 text-emerald-200" />
+          </div>
+
+          <div
+            onClick={() => onNavigateTab('meaning-quiz')}
+            className="p-4 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-md hover:shadow-lg transition cursor-pointer hover:scale-[1.02] flex items-center justify-between ring-2 ring-blue-300/40"
+          >
+            <div>
+              <div className="text-xs font-bold text-blue-100 flex items-center gap-1">
+                <Brain className="w-3.5 h-3.5" />
+                <span>แบบทดสอบใหม่ • ซิงค์ชีต</span>
+              </div>
+              <h5 className="font-bubble text-lg font-black mt-1">แบบทดสอบความหมาย</h5>
+              <p className="text-xs text-blue-100 mt-0.5">แปลความหมาย Eng ⇄ Thai โฟนิกส์ & ม.1-ม.6</p>
+            </div>
+            <ArrowRight className="w-5 h-5 text-blue-200" />
           </div>
 
           <div
@@ -374,6 +398,21 @@ export const HomePage: React.FC<HomePageProps> = ({
               <p className="text-xs text-rose-100 mt-0.5">หมุนลูกล้อพยัญชนะต้น สระ ตัวสะกด</p>
             </div>
             <ArrowRight className="w-5 h-5 text-rose-200" />
+          </div>
+
+          <div
+            onClick={() => onNavigateTab('voice-lab')}
+            className="p-4 rounded-2xl bg-gradient-to-br from-sky-500 to-cyan-600 text-white shadow-md hover:shadow-lg transition cursor-pointer hover:scale-[1.02] flex items-center justify-between"
+          >
+            <div>
+              <div className="text-xs font-bold text-sky-100 flex items-center gap-1">
+                <Mic className="w-3.5 h-3.5" />
+                <span>AI Voice Lab</span>
+              </div>
+              <h5 className="font-bubble text-lg font-black mt-1">ห้องฝึกออกเสียง</h5>
+              <p className="text-xs text-sky-100 mt-0.5">พูดออกเสียงไมค์และตรวจจับความถูกต้อง</p>
+            </div>
+            <ArrowRight className="w-5 h-5 text-sky-200" />
           </div>
         </div>
       </div>

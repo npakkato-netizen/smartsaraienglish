@@ -45,7 +45,7 @@ export interface PhonicsWord {
   difficulty: 1 | 2; // 1 = Simple, 2 = Blends / Digraphs
 }
 
-export type ActiveTab = 'home' | 'learn' | 'login' | 'quiz' | 'spell-game' | 'missing-vowel' | 'blender' | 'voice-lab' | 'library';
+export type ActiveTab = 'home' | 'learn' | 'login' | 'quiz' | 'meaning-quiz' | 'spell-game' | 'missing-vowel' | 'blender' | 'voice-lab' | 'library';
 
 export interface UserStats {
   stars: number;

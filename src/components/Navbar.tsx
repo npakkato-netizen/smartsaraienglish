@@ -21,6 +21,7 @@ import {
   ChevronDown,
   Menu,
   PenTool,
+  Brain,
 } from 'lucide-react';
 
 interface NavbarProps {
@@ -88,6 +89,13 @@ export const Navbar: React.FC<NavbarProps> = ({
       icon: Volume2,
       color: 'text-emerald-600',
       badge: 'บันทึกชีต',
+    },
+    {
+      id: 'meaning-quiz' as ActiveTab,
+      label: 'ทดสอบความหมาย',
+      icon: Brain,
+      color: 'text-blue-600',
+      badge: 'ใหม่!',
     },
     {
       id: 'spell-game' as ActiveTab,

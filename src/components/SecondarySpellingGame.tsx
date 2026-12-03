@@ -280,9 +280,12 @@ export const SecondarySpellingGame: React.FC<SecondarySpellingGameProps> = ({
     setSaveMessage(null);
 
     const gradeLabel = selectedGrade === 'all' ? 'ทุกระดับชั้น ม.1-6' : selectedGrade;
+    const testTitle = `แบบทดสอบสะกดคำศัพท์ มัธยมศึกษา (${gradeLabel}${selectedTopic === 'all' ? '' : ` • ${selectedTopic}`})`;
     const res = await recordScore(student, {
       gameId: 'spell-game',
-      gameName: `เกมสะกดคำศัพท์ ม.1-6 (${gradeLabel})`,
+      gameName: testTitle,
+      testName: testTitle,
+      quizName: testTitle,
       score: gameScore,
       totalScore: Math.max(gameScore, currentIndex + 1),
       starsEarned: gameScore * 2,

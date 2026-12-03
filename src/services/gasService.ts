@@ -139,6 +139,8 @@ export async function recordScore(
   data: {
     gameId: ScoreRecord['gameId'];
     gameName: string;
+    testName?: string;
+    quizName?: string;
     score: number;
     totalScore: number;
     starsEarned: number;
@@ -156,6 +158,7 @@ export async function recordScore(
   });
 
   const percentage = Math.round((data.score / (data.totalScore || 1)) * 100);
+  const testTitle = data.testName || data.quizName || data.gameName;
 
   const newRecord: ScoreRecord = {
     id: `score_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`,
@@ -169,6 +172,8 @@ export async function recordScore(
     school: student.school || '',
     gameId: data.gameId,
     gameName: data.gameName,
+    testName: testTitle,
+    quizName: testTitle,
     score: data.score,
     totalScore: data.totalScore,
     percentage,
@@ -183,6 +188,7 @@ export async function recordScore(
     timestamp: timestampStr,
     studentId: student.studentId,
     name: student.name,
+    studentName: student.name,
     nickname: student.nickname,
     grade: student.grade,
     room: student.room,
@@ -190,8 +196,18 @@ export async function recordScore(
     school: student.school || '',
     gameId: data.gameId,
     gameName: data.gameName,
+    testName: testTitle,       // ชื่อแบบทดสอบชัดเจนสำหรับ Google Sheets
+    quizName: testTitle,       // ชื่อควิซสำหรับสคริปต์ที่อ่าน quizName
+    quizTitle: testTitle,      // ชื่อควิซสำหรับสคริปต์ที่อ่าน quizTitle
+    testTitle: testTitle,      // สำหรับสคริปต์ที่อ่าน testTitle
+    examName: testTitle,       // สำหรับสคริปต์ที่อ่าน examName
+    activity: testTitle,       // สำหรับสคริปต์ที่อ่าน activity
+    topic: testTitle,          // สำหรับสคริปต์ที่อ่าน topic
+    title: testTitle,          // สำหรับสคริปต์ที่อ่าน title
+    quiz: testTitle,           // สำหรับสคริปต์ที่อ่าน quiz
     score: data.score,
     totalScore: data.totalScore,
+    scoreText: `${data.score}/${data.totalScore}`,
     percentage,
     starsEarned: data.starsEarned,
     details: data.details,
@@ -237,11 +253,13 @@ export async function syncPendingScores(): Promise<{ total: number; succeeded: n
   let failed = 0;
 
   for (const record of pending) {
+    const testTitle = record.testName || record.quizName || record.gameName;
     const payload = {
       action: 'saveScore',
       timestamp: record.timestamp,
       studentId: record.studentId,
       name: record.studentName,
+      studentName: record.studentName,
       nickname: record.nickname,
       grade: record.grade,
       room: record.room,
@@ -249,8 +267,18 @@ export async function syncPendingScores(): Promise<{ total: number; succeeded: n
       school: record.school || '',
       gameId: record.gameId,
       gameName: record.gameName,
+      testName: testTitle,
+      quizName: testTitle,
+      quizTitle: testTitle,
+      testTitle: testTitle,
+      examName: testTitle,
+      activity: testTitle,
+      topic: testTitle,
+      title: testTitle,
+      quiz: testTitle,
       score: record.score,
       totalScore: record.totalScore,
+      scoreText: `${record.score}/${record.totalScore}`,
       percentage: record.percentage,
       starsEarned: record.starsEarned,
       details: record.details,

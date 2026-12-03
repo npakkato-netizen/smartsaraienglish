@@ -107,9 +107,12 @@ export const MissingVowelGame: React.FC<MissingVowelGameProps> = ({
     setIsSavingScore(true);
     setSaveMessage(null);
 
+    const testTitle = 'แบบทดสอบเติมสระที่หายไป (Missing Vowel Detective)';
     const res = await recordScore(student, {
       gameId: 'missing-vowel',
-      gameName: 'เกมเติมสระที่หายไป (Missing Vowel)',
+      gameName: testTitle,
+      testName: testTitle,
+      quizName: testTitle,
       score: totalCorrect,
       totalScore: Math.max(totalCorrect, currentIndex + 1),
       starsEarned: totalCorrect * 2,

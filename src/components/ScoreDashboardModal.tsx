@@ -286,7 +286,7 @@ export const ScoreDashboardModal: React.FC<ScoreDashboardModalProps> = ({
                   <thead>
                     <tr className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
                       <th className="p-3">วันและเวลา</th>
-                      <th className="p-3">กิจกรรม / เกม</th>
+                      <th className="p-3">ชื่อแบบทดสอบ / กิจกรรม</th>
                       <th className="p-3 text-center">คะแนน</th>
                       <th className="p-3 text-center">ร้อยละ</th>
                       <th className="p-3 text-center">ดาว</th>
@@ -303,7 +303,7 @@ export const ScoreDashboardModal: React.FC<ScoreDashboardModalProps> = ({
                           </div>
                         </td>
                         <td className="p-3">
-                          <div className="font-bold text-slate-800">{item.gameName}</div>
+                          <div className="font-bold text-slate-800">{item.testName || item.gameName}</div>
                           {item.details && <div className="text-[11px] text-slate-400">{item.details}</div>}
                         </td>
                         <td className="p-3 text-center">
